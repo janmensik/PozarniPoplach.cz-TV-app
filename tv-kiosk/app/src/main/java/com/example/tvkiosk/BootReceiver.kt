@@ -3,6 +3,7 @@ package com.example.tvkiosk
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 
 /**
  * Receives the BOOT_COMPLETED broadcast and re-launches the kiosk.
@@ -16,11 +17,20 @@ import android.content.Intent
 class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+        val action = intent.action
+        if (action == Intent.ACTION_BOOT_COMPLETED || action == QUICKBOOT_POWERON) {
             val launch = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(launch)
+            try {
+                context.startActivity(launch)
+            } catch (e: Exception) {
+                Log.w("BootReceiver", "Failed to auto-launch activity on boot", e)
+            }
         }
+    }
+
+    companion object {
+        private const val QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"
     }
 }

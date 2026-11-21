@@ -11,4 +11,7 @@
 
     <!-- How long (ms) to wait before retrying after a page load error -->
     <string name="retry_delay_ms">5000</string>
+
+    <!-- Shown when network connection is lost -->
+    <string name="offline_message">Výpadek připojení – čekám na obnovení sítě…</string>
 </resources>

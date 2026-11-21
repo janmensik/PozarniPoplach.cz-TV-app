@@ -1,0 +1,68 @@
+# PožárníPoplach.cz – Smart TV Kiosk App
+
+Fullscreen Android TV / Google TV kiosk application for displaying [`https://alarm.pozarnipoplach.cz`](https://alarm.pozarnipoplach.cz) 24/7 on fire station TVs and monitors.
+
+## Features
+- **True Fullscreen & Always-On**: Hides system bars and keeps the screen awake (`FLAG_KEEP_SCREEN_ON`) without screensavers or sleep.
+- **Automatic Network Recovery**: Displays an offline status banner during connection outages and immediately reloads as soon as network connectivity returns (with periodic retry fallback).
+- **24/7 Renderer Crash Recovery**: Automatically recovers if the underlying WebView renderer process crashes.
+- **Auto-Start on Boot**: Launches automatically after TV power-on or reboot (`BOOT_COMPLETED` / `QUICKBOOT_POWERON`).
+- **TV Remote Support**:
+  - **Back**: Exits fullscreen video or navigates back in history.
+  - **Menu / Refresh / F5**: Manually reloads the kiosk page.
+
+---
+
+## Installation on Smart TV (Android TV / Google TV)
+
+> **Note:** This app requires **Android TV / Google TV** (Android 7.0+ / API 24+). It does not run on Samsung Tizen, LG webOS, or Roku.
+
+### Method 1: Without Developer Mode (Recommended — via Downloader app)
+1. On your Smart TV, open **Google Play Store**, search for **Downloader** (by AFTVnews), and install it.
+2. Open **Settings** on the TV → **Apps** → **Security & restrictions** (or **Special app access** → **Install unknown apps**).
+3. Enable **Install unknown apps** for **Downloader**.
+4. Open **Downloader**, enter the direct URL to your hosted `.apk` file (e.g. `https://pozarnipoplach.cz/tv.apk`), and press **Go**.
+5. Confirm the installation when prompted (if Google Play Protect asks, choose **Install anyway**).
+6. Open **PožárníPoplach.cz** from the TV Apps launcher.
+
+### Method 2: Via USB Flash Drive
+1. Copy the `.apk` file onto a USB flash drive and plug it into the TV.
+2. Install any file manager from Google Play on the TV (e.g., **File Commander** or **X-plore**).
+3. Enable **Install unknown apps** for that file manager in TV Settings.
+4. Open the `.apk` from the USB drive and confirm installation.
+
+### Method 3: Via ADB (Developer Mode)
+If you prefer installing from a computer over the local network:
+1. On the TV, go to **Settings → Device Preferences → About** and click **Build** 7 times to enable **Developer options**.
+2. In **Developer options**, enable **USB debugging** / **Network debugging**.
+3. From your computer, run:
+   ```bash
+   adb connect <TV_IP_ADDRESS>:5555
+   adb install -r app-release.apk
+   ```
+
+### Tip: Auto-Start on Boot (Android 10+)
+Modern Android TV versions restrict apps from launching themselves from the background after boot. If auto-launch after power-on does not trigger on your TV:
+1. Go to **Settings → Apps → Special app access → Display over other apps** (*Zobrazovat přes jiné aplikace*).
+2. Enable it for **PožárníPoplach.cz**.
+
+---
+
+## Configuration & Building from Source
+
+### Changing the Kiosk URL
+Edit `tv-kiosk/app/src/main/res/values/strings.xml`:
+```xml
+<string name="kiosk_url">https://alarm.pozarnipoplach.cz</string>
+```
+
+### Building the APK
+Run from the `tv-kiosk` directory:
+```bash
+# Debug APK
+./gradlew assembleDebug
+
+# Release APK (requires signing config in app/build.gradle.kts)
+./gradlew assembleRelease
+```
+The output APK will be located in `tv-kiosk/app/build/outputs/apk/`.

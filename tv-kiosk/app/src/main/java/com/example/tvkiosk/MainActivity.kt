@@ -1,11 +1,17 @@
 package com.example.tvkiosk
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -13,6 +19,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -22,6 +30,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private lateinit var fullscreenContainer: FrameLayout
+    private lateinit var offlineBanner: TextView
 
     /** Holds the custom view shown during HTML5 fullscreen (e.g. video). */
     private var customView: View? = null
@@ -31,7 +40,28 @@ class MainActivity : AppCompatActivity() {
     private val kioskUrl: String by lazy { getString(R.string.kiosk_url) }
 
     /** Delay (ms) before retrying after a network/load error. */
-    private val retryDelayMs: Long = 5_000L
+    private val retryDelayMs: Long by lazy {
+        getString(R.string.retry_delay_ms).toLongOrNull() ?: 5_000L
+    }
+
+    private var hasLoadError = false
+    private val retryRunnable = Runnable {
+        if (!isFinishing && !isDestroyed) {
+            webView.loadUrl(kioskUrl)
+        }
+    }
+
+    private var connectivityManager: ConnectivityManager? = null
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            runOnUiThread {
+                if (hasLoadError && !isFinishing && !isDestroyed) {
+                    webView.removeCallbacks(retryRunnable)
+                    webView.loadUrl(kioskUrl)
+                }
+            }
+        }
+    }
 
     // ──────────────────────────────────────────────────────────────────────────
     // Lifecycle
@@ -42,6 +72,10 @@ class MainActivity : AppCompatActivity() {
 
         // 1. Keep the screen on permanently — no sleep / screensaver
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
 
         // 2. True fullscreen: let the app draw edge-to-edge
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -51,8 +85,27 @@ class MainActivity : AppCompatActivity() {
 
         webView = findViewById(R.id.webview)
         fullscreenContainer = findViewById(R.id.fullscreen_container)
+        offlineBanner = findViewById(R.id.offline_banner)
 
         setupWebView()
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (customView != null) {
+                    webChromeClientInstance.onHideCustomView()
+                    return
+                }
+                if (webView.canGoBack()) {
+                    webView.goBack()
+                    return
+                }
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        })
+
+        connectivityManager = getSystemService(ConnectivityManager::class.java)
+        connectivityManager?.registerDefaultNetworkCallback(networkCallback)
 
         // Restore URL after rotation/config change; otherwise load fresh
         if (savedInstanceState != null) {
@@ -80,6 +133,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        connectivityManager?.unregisterNetworkCallback(networkCallback)
+        webView.removeCallbacks(retryRunnable)
         webView.stopLoading()
         webView.destroy()
         super.onDestroy()
@@ -108,18 +163,13 @@ class MainActivity : AppCompatActivity() {
     // ──────────────────────────────────────────────────────────────────────────
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        // Back button on TV remote: navigate within WebView history first
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (customView != null) {
-                // Exit HTML5 fullscreen video if active
-                webChromeClientInstance.onHideCustomView()
-                return true
-            }
-            if (webView.canGoBack()) {
-                webView.goBack()
-                return true
-            }
-            // Let the system handle it → returns user to TV launcher
+        if (keyCode == KeyEvent.KEYCODE_REFRESH ||
+            keyCode == KeyEvent.KEYCODE_F5 ||
+            keyCode == KeyEvent.KEYCODE_MENU
+        ) {
+            webView.removeCallbacks(retryRunnable)
+            webView.loadUrl(kioskUrl)
+            return true
         }
         return super.onKeyDown(keyCode, event)
     }
@@ -130,6 +180,7 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
+        webView.setBackgroundColor(Color.parseColor("#09151a"))
         webView.settings.apply {
             // JavaScript & storage (all required by the kiosk page)
             javaScriptEnabled = true
@@ -178,9 +229,21 @@ class MainActivity : AppCompatActivity() {
             request: WebResourceRequest
         ): Boolean = false
 
+        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            if (url == kioskUrl) {
+                hasLoadError = false
+            }
+        }
+
+        override fun onPageFinished(view: WebView, url: String?) {
+            if (!hasLoadError && url != "about:blank") {
+                offlineBanner.visibility = View.GONE
+            }
+        }
+
         /**
          * On a main-frame load error (network down, server unreachable, etc.)
-         * show a blank page and retry after [retryDelayMs].
+         * show an offline banner and retry after [retryDelayMs].
          */
         override fun onReceivedError(
             view: WebView,
@@ -188,11 +251,22 @@ class MainActivity : AppCompatActivity() {
             error: WebResourceError
         ) {
             if (request.isForMainFrame) {
+                hasLoadError = true
+                offlineBanner.visibility = View.VISIBLE
                 view.loadUrl("about:blank")
-                view.postDelayed({
-                    view.loadUrl(kioskUrl)
-                }, retryDelayMs)
+                view.removeCallbacks(retryRunnable)
+                view.postDelayed(retryRunnable, retryDelayMs)
             }
+        }
+
+        override fun onRenderProcessGone(
+            view: WebView,
+            detail: RenderProcessGoneDetail
+        ): Boolean {
+            view.removeCallbacks(retryRunnable)
+            view.destroy()
+            recreate()
+            return true
         }
     }
 
