@@ -1,4 +1,4 @@
-package com.example.tvkiosk
+package cz.pozarnipoplach.tv
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap

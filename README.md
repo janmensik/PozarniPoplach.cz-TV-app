@@ -62,7 +62,20 @@ Run from the `tv-kiosk` directory:
 # Debug APK
 ./gradlew assembleDebug
 
-# Release APK (requires signing config in app/build.gradle.kts)
+# Release APK (signed when KIOSK_KEYSTORE_FILE, KIOSK_KEYSTORE_PASSWORD,
+# KIOSK_KEY_ALIAS and KIOSK_KEY_PASSWORD are set; unsigned otherwise)
 ./gradlew assembleRelease
 ```
 The output APK will be located in `tv-kiosk/app/build/outputs/apk/`.
+
+The application ID is `cz.pozarnipoplach.tv`. Builds made before this change used `com.example.tvkiosk`, so Android treats them as a different app: uninstall the old one when you install the new one.
+
+### Releases (GitHub Actions)
+`.github/workflows/android.yml` builds a debug APK on every PR and push to `main`.
+
+To publish a release:
+1. Create a keystore once and keep it safe (losing it means users must reinstall the app):
+   `keytool -genkeypair -v -keystore release.jks -alias pozarnipoplach -keyalg RSA -keysize 4096 -validity 10000`
+2. Add the repository secrets `KIOSK_KEYSTORE_BASE64` (output of `base64 -w0 release.jks`), `KIOSK_KEYSTORE_PASSWORD`, `KIOSK_KEY_ALIAS` and `KIOSK_KEY_PASSWORD`.
+3. Bump `versionCode` and `versionName` in `tv-kiosk/app/build.gradle.kts`, then push a tag such as `v1.3.0`.
+4. The workflow attaches the signed APK to a **draft** release. Check it and publish it by hand.
