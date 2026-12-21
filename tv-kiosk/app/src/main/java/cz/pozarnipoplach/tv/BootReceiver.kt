@@ -1,4 +1,4 @@
-package com.example.tvkiosk
+package cz.pozarnipoplach.tv
 
 import android.content.BroadcastReceiver
 import android.content.Context
