@@ -68,6 +68,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        KioskWatchdog.activityAlive = true
 
         // 1. Keep the screen on permanently — no sleep / screensaver
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -133,16 +134,25 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        KioskWatchdog.enable(this)
         // Re-hide system UI in case the user triggered it transiently
         hideSystemUi()
     }
 
     override fun onPause() {
         webView.onPause()
+        if (isFinishing) KioskWatchdog.disable(this) // left with Back
         super.onPause()
     }
 
+    /** Home was pressed. Not called when the TV goes to standby. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        KioskWatchdog.disable(this)
+    }
+
     override fun onDestroy() {
+        KioskWatchdog.activityAlive = false
         connectivityManager?.unregisterNetworkCallback(networkCallback)
         webView.removeCallbacks(retryRunnable)
         webView.stopLoading()
@@ -172,15 +182,20 @@ class MainActivity : AppCompatActivity() {
     // D-pad / remote key handling
     // ──────────────────────────────────────────────────────────────────────────
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_REFRESH ||
-            keyCode == KeyEvent.KEYCODE_F5 ||
-            keyCode == KeyEvent.KEYCODE_MENU
-        ) {
-            loadKiosk()
-            return true
+    /**
+     * Handled here and not in onKeyDown, because the focused WebView consumes
+     * Refresh and F5 before onKeyDown is called.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_REFRESH, KeyEvent.KEYCODE_F5, KeyEvent.KEYCODE_MENU -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    loadKiosk()
+                }
+                return true
+            }
         }
-        return super.onKeyDown(keyCode, event)
+        return super.dispatchKeyEvent(event)
     }
 
     // ──────────────────────────────────────────────────────────────────────────

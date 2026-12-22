@@ -10,8 +10,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!--
         Android 10+ blocks activity starts from the background, including from
-        BootReceiver, unless the user allows "Display over other apps".
-        The app draws no overlays; it only needs this to start after boot.
+        BootReceiver and KioskWatchdog, unless the user allows "Display over other apps".
+        The app draws no overlays; it only needs this to (re)start itself.
     -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
@@ -72,6 +72,11 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <!-- Restarts the kiosk if Android kills it, e.g. for a WebView update -->
+        <receiver
+            android:name=".KioskWatchdog"
+            android:exported="false" />
 
     </application>
 
