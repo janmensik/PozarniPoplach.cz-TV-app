@@ -73,7 +73,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Restarts the kiosk if Android kills it, e.g. for a WebView update -->
+        <!-- Brings the kiosk back after a WebView update or standby -->
         <receiver
             android:name=".KioskWatchdog"
             android:exported="false" />

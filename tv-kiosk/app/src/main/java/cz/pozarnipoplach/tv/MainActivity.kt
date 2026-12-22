@@ -1,6 +1,10 @@
 package cz.pozarnipoplach.tv
 
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
@@ -62,13 +66,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** The TV woke up from standby, possibly on its home screen. */
+    private val screenOnReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            KioskWatchdog.check(context)
+        }
+    }
+
     // ──────────────────────────────────────────────────────────────────────────
     // Lifecycle
     // ──────────────────────────────────────────────────────────────────────────
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        KioskWatchdog.activityAlive = true
 
         // 1. Keep the screen on permanently — no sleep / screensaver
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -106,6 +116,7 @@ class MainActivity : AppCompatActivity() {
 
         connectivityManager = getSystemService(ConnectivityManager::class.java)
         connectivityManager?.registerDefaultNetworkCallback(networkCallback)
+        registerReceiver(screenOnReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))
 
         // Restore URL after rotation/config change; otherwise load fresh
         if (savedInstanceState != null) {
@@ -131,6 +142,16 @@ class MainActivity : AppCompatActivity() {
         webView.saveState(outState)
     }
 
+    override fun onStart() {
+        super.onStart()
+        KioskWatchdog.activityVisible = true
+    }
+
+    override fun onStop() {
+        KioskWatchdog.activityVisible = false
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         webView.onResume()
@@ -152,7 +173,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        KioskWatchdog.activityAlive = false
+        unregisterReceiver(screenOnReceiver)
         connectivityManager?.unregisterNetworkCallback(networkCallback)
         webView.removeCallbacks(retryRunnable)
         webView.stopLoading()

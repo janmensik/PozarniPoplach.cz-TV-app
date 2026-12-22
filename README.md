@@ -6,7 +6,8 @@ Fullscreen Android TV / Google TV kiosk application for displaying [`https://ala
 - **True Fullscreen & Always-On**: Hides system bars and keeps the screen awake (`FLAG_KEEP_SCREEN_ON`) without screensavers or sleep.
 - **Automatic Network Recovery**: Displays an offline status banner during connection outages and immediately reloads as soon as network connectivity returns (with periodic retry fallback).
 - **24/7 Renderer Crash Recovery**: Automatically recovers if the underlying WebView renderer process crashes.
-- **Restart After WebView Updates**: Android closes the app when it updates the system WebView; a watchdog opens it again within about two minutes. It stays closed if you leave it with Home or Back.
+- **Restart After WebView Updates**: Android closes the app when it updates the system WebView; a watchdog opens it again within about a minute. It stays closed if you leave it with Home or Back.
+- **Return After Standby**: If the TV wakes up on its home screen, the app comes back by itself, usually within about a minute. It stays closed if you left it with Home or Back before standby.
 - **Auto-Start on Boot**: Launches automatically after TV power-on or reboot (`BOOT_COMPLETED` / `QUICKBOOT_POWERON`).
 - **TV Remote Support**:
   - **Back**: Exits fullscreen video or navigates back in history.
@@ -43,7 +44,7 @@ If you prefer installing from a computer over the local network:
    ```
 
 ### Required for Auto-Start and Restart (Android 10+)
-Android 10 and newer block apps from launching themselves, after boot or after a WebView update, until you allow it. Do this once on each TV:
+Android 10 and newer block apps from launching themselves, after boot, standby or a WebView update, until you allow it. Do this once on each TV:
 1. Go to **Settings → Apps → Special app access → Display over other apps** (*Zobrazovat přes jiné aplikace*).
 2. Enable it for **PožárníPoplach.cz**.
 
