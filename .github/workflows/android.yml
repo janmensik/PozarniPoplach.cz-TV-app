@@ -1,6 +1,6 @@
 name: Android
 
-# - Every PR and push to main: build a debug APK (checks the app still compiles).
+# - Every PR and push to master: build a debug APK (checks the app still compiles).
 # - Tag "v*" (e.g. v1.3.0) or manual run: build a signed release APK and,
 #   for tags, attach it to a DRAFT GitHub release you publish by hand.
 #
@@ -13,7 +13,7 @@ name: Android
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [master]
     tags: ["v*"]
   workflow_dispatch:
 

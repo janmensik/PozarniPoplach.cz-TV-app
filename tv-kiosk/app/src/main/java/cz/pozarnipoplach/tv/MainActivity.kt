@@ -1,7 +1,6 @@
 package cz.pozarnipoplach.tv
 
 import android.annotation.SuppressLint
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
@@ -47,7 +46,7 @@ class MainActivity : AppCompatActivity() {
     private var hasLoadError = false
     private val retryRunnable = Runnable {
         if (!isFinishing && !isDestroyed) {
-            webView.loadUrl(kioskUrl)
+            loadKiosk()
         }
     }
 
@@ -55,9 +54,9 @@ class MainActivity : AppCompatActivity() {
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             runOnUiThread {
-                if (hasLoadError && !isFinishing && !isDestroyed) {
-                    webView.removeCallbacks(retryRunnable)
-                    webView.loadUrl(kioskUrl)
+                // The banner stays visible until a page loads, also during a retry
+                if (offlineBanner.visibility == View.VISIBLE && !isFinishing && !isDestroyed) {
+                    loadKiosk()
                 }
             }
         }
@@ -69,6 +68,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        KioskWatchdog.activityAlive = true
 
         // 1. Keep the screen on permanently — no sleep / screensaver
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -111,8 +111,19 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
         } else {
-            webView.loadUrl(kioskUrl)
+            loadKiosk()
         }
+    }
+
+    /**
+     * Start a fresh load of the kiosk page. The error flag is cleared here, not
+     * by comparing URLs in onPageStarted: WebView reports the URL normalized
+     * (with a trailing slash), so it never equals [kioskUrl].
+     */
+    private fun loadKiosk() {
+        webView.removeCallbacks(retryRunnable)
+        hasLoadError = false
+        webView.loadUrl(kioskUrl)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -123,16 +134,25 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        KioskWatchdog.enable(this)
         // Re-hide system UI in case the user triggered it transiently
         hideSystemUi()
     }
 
     override fun onPause() {
         webView.onPause()
+        if (isFinishing) KioskWatchdog.disable(this) // left with Back
         super.onPause()
     }
 
+    /** Home was pressed. Not called when the TV goes to standby. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        KioskWatchdog.disable(this)
+    }
+
     override fun onDestroy() {
+        KioskWatchdog.activityAlive = false
         connectivityManager?.unregisterNetworkCallback(networkCallback)
         webView.removeCallbacks(retryRunnable)
         webView.stopLoading()
@@ -162,16 +182,20 @@ class MainActivity : AppCompatActivity() {
     // D-pad / remote key handling
     // ──────────────────────────────────────────────────────────────────────────
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_REFRESH ||
-            keyCode == KeyEvent.KEYCODE_F5 ||
-            keyCode == KeyEvent.KEYCODE_MENU
-        ) {
-            webView.removeCallbacks(retryRunnable)
-            webView.loadUrl(kioskUrl)
-            return true
+    /**
+     * Handled here and not in onKeyDown, because the focused WebView consumes
+     * Refresh and F5 before onKeyDown is called.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_REFRESH, KeyEvent.KEYCODE_F5, KeyEvent.KEYCODE_MENU -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    loadKiosk()
+                }
+                return true
+            }
         }
-        return super.onKeyDown(keyCode, event)
+        return super.dispatchKeyEvent(event)
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -228,12 +252,6 @@ class MainActivity : AppCompatActivity() {
             view: WebView,
             request: WebResourceRequest
         ): Boolean = false
-
-        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-            if (url == kioskUrl) {
-                hasLoadError = false
-            }
-        }
 
         override fun onPageFinished(view: WebView, url: String?) {
             if (!hasLoadError && url != "about:blank") {
