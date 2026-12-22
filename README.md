@@ -41,10 +41,15 @@ If you prefer installing from a computer over the local network:
    adb install -r app-release.apk
    ```
 
-### Tip: Auto-Start on Boot (Android 10+)
-Modern Android TV versions restrict apps from launching themselves from the background after boot. If auto-launch after power-on does not trigger on your TV:
+### Required for Auto-Start on Boot (Android 10+)
+Android 10 and newer block apps from launching themselves after boot until you allow it. Do this once on each TV:
 1. Go to **Settings → Apps → Special app access → Display over other apps** (*Zobrazovat přes jiné aplikace*).
 2. Enable it for **PožárníPoplach.cz**.
+
+If the TV has no such setting, allow it over ADB instead:
+```bash
+adb shell appops set cz.pozarnipoplach.tv SYSTEM_ALERT_WINDOW allow
+```
 
 ---
 
@@ -71,7 +76,7 @@ The output APK will be located in `tv-kiosk/app/build/outputs/apk/`.
 The application ID is `cz.pozarnipoplach.tv`. Builds made before this change used `com.example.tvkiosk`, so Android treats them as a different app: uninstall the old one when you install the new one.
 
 ### Releases (GitHub Actions)
-`.github/workflows/android.yml` builds a debug APK on every PR and push to `main`.
+`.github/workflows/android.yml` builds a debug APK on every PR and push to `master`.
 
 To publish a release:
 1. Create a keystore once and keep it safe (losing it means users must reinstall the app):

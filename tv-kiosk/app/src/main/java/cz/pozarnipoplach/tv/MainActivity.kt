@@ -1,7 +1,6 @@
 package cz.pozarnipoplach.tv
 
 import android.annotation.SuppressLint
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
@@ -47,7 +46,7 @@ class MainActivity : AppCompatActivity() {
     private var hasLoadError = false
     private val retryRunnable = Runnable {
         if (!isFinishing && !isDestroyed) {
-            webView.loadUrl(kioskUrl)
+            loadKiosk()
         }
     }
 
@@ -55,9 +54,9 @@ class MainActivity : AppCompatActivity() {
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             runOnUiThread {
-                if (hasLoadError && !isFinishing && !isDestroyed) {
-                    webView.removeCallbacks(retryRunnable)
-                    webView.loadUrl(kioskUrl)
+                // The banner stays visible until a page loads, also during a retry
+                if (offlineBanner.visibility == View.VISIBLE && !isFinishing && !isDestroyed) {
+                    loadKiosk()
                 }
             }
         }
@@ -111,8 +110,19 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
         } else {
-            webView.loadUrl(kioskUrl)
+            loadKiosk()
         }
+    }
+
+    /**
+     * Start a fresh load of the kiosk page. The error flag is cleared here, not
+     * by comparing URLs in onPageStarted: WebView reports the URL normalized
+     * (with a trailing slash), so it never equals [kioskUrl].
+     */
+    private fun loadKiosk() {
+        webView.removeCallbacks(retryRunnable)
+        hasLoadError = false
+        webView.loadUrl(kioskUrl)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -167,8 +177,7 @@ class MainActivity : AppCompatActivity() {
             keyCode == KeyEvent.KEYCODE_F5 ||
             keyCode == KeyEvent.KEYCODE_MENU
         ) {
-            webView.removeCallbacks(retryRunnable)
-            webView.loadUrl(kioskUrl)
+            loadKiosk()
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -228,12 +237,6 @@ class MainActivity : AppCompatActivity() {
             view: WebView,
             request: WebResourceRequest
         ): Boolean = false
-
-        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-            if (url == kioskUrl) {
-                hasLoadError = false
-            }
-        }
 
         override fun onPageFinished(view: WebView, url: String?) {
             if (!hasLoadError && url != "about:blank") {

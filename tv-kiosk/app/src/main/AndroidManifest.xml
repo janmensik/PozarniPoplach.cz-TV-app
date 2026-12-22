@@ -8,6 +8,12 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Auto-launch on boot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!--
+        Android 10+ blocks activity starts from the background, including from
+        BootReceiver, unless the user allows "Display over other apps".
+        The app draws no overlays; it only needs this to start after boot.
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!--
         REQUIRED for Android TV / Google TV:
